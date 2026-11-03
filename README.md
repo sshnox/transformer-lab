@@ -15,7 +15,6 @@ I built this project to make the main ideas behind Transformers easier to explor
 - A token-selection challenge with feedback and points.
 - An attention temperature slider and a live table of illustrative weights.
 - Keyboard-accessible stage and answer controls.
-- A reference copy of the original DeepSeek Harness plugin source, including its macOS toolbar clearance.
 
 ## What this demonstrates
 
@@ -75,19 +74,12 @@ No WebGL, backend, API key, model download, or build step is required.
 
 ## Project structure
 
-```text
-transformer-lab/
-├── index.html                 # Browser entry point
-├── app.js                     # Interactive lab and styles
-├── README.md
-├── .nojekyll                  # Static GitHub Pages publishing
-└── reference/
-    └── harness-plugin/        # Original plugin source
-        ├── package.json
-        ├── cordis.patch.yml
-        ├── index.js
-        └── client.js
-```
+| File | Purpose |
+| --- | --- |
+| `index.html` | Browser entry point. |
+| `app.js` | Interactive lab, calculations, and styles. |
+| `README.md` | Learning goals, setup, and controls. |
+| `.nojekyll` | Static GitHub Pages publishing. |
 
 ## Deployment
 
@@ -101,13 +93,9 @@ node --check app.js
 
 For a quick manual check, run a forward pass, open each stage, choose an incorrect answer and then “animal”, adjust the attention temperature, and confirm Reset clears the score.
 
-## Harness integration
-
-The `reference/harness-plugin` directory preserves the plugin code from the original conversation. It has not been installed or verified in DeepSeek Harness; the live demo runs independently. The macOS-specific safe area in that source has not been tested in the native app.
-
 ## Acknowledgments
 
-Built and maintained by **Shoaib Shah** ([sshnox](https://github.com/sshnox)). I developed the project with AI assistance, starting from [this DeepSeek conversation](https://chat.deepseek.com/share/wu1l79dn3hdgpxz2mk), and adapted it into a standalone web app. React is provided by Meta and contributors under its MIT license. The original plugin manifest declares MIT; that declaration is preserved in the reference directory.
+Built and maintained by **Shoaib Shah** ([sshnox](https://github.com/sshnox)). Developed with AI assistance. React is provided by Meta and contributors under its MIT license.
 
 ## Contributing
 

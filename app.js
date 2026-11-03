@@ -101,9 +101,9 @@
         display: flex;
         flex-direction: column;
         overflow: hidden;
-        color: var(--dsw-alias-text-primary, #e6edf3);
-        background: var(--dsw-alias-bg-base, #0d1117);
-        font-family: var(--dsw-font-family, ui-sans-serif, system-ui, sans-serif);
+        color: var(--lab-alias-text-primary, #e6edf3);
+        background: var(--lab-alias-bg-base, #0d1117);
+        font-family: var(--lab-font-family, ui-sans-serif, system-ui, sans-serif);
       }
 
       /* macOS native window buttons live at the very top-left.
@@ -111,7 +111,7 @@
       .tf3d-safe-area { height: 0; flex: none; }
       html[data-platform="darwin"] .tf3d-safe-area {
         height: max(
-          var(--dsh-frame-top-clearance, 48px),
+          var(--lab-frame-top-clearance, 48px),
           env(titlebar-area-height, 0px)
         );
       }
@@ -122,9 +122,9 @@
         align-items: center;
         gap: 10px;
         padding: 10px 16px;
-        background: color-mix(in srgb, var(--dsw-alias-bg-base, #0d1117) 78%, transparent);
+        background: color-mix(in srgb, var(--lab-alias-bg-base, #0d1117) 78%, transparent);
         backdrop-filter: blur(12px);
-        border-bottom: 1px solid var(--dsw-alias-border-subtle, #21262d);
+        border-bottom: 1px solid var(--lab-alias-border-subtle, #21262d);
         z-index: 20;
       }
 
@@ -139,8 +139,8 @@
 
       .tf3d-btn {
         appearance: none;
-        border: 1px solid var(--dsw-alias-border-default, #30363d);
-        background: var(--dsw-alias-bg-subtle, #161b22);
+        border: 1px solid var(--lab-alias-border-default, #30363d);
+        background: var(--lab-alias-bg-subtle, #161b22);
         color: inherit;
         font: inherit;
         font-size: 12px;
@@ -149,7 +149,7 @@
         cursor: pointer;
         white-space: nowrap;
       }
-      .tf3d-btn:hover { background: var(--dsw-alias-bg-elevated, #1f252d); }
+      .tf3d-btn:hover { background: var(--lab-alias-bg-elevated, #1f252d); }
       .tf3d-btn.primary {
         background: #6fcf97;
         border-color: #6fcf97;
@@ -161,7 +161,7 @@
       .tf3d-score {
         font-size: 12px;
         font-variant-numeric: tabular-nums;
-        color: var(--dsw-alias-text-secondary, #8b949e);
+        color: var(--lab-alias-text-secondary, #8b949e);
       }
 
       .tf3d-body {
@@ -198,10 +198,10 @@
         min-height: 78px;
         padding: 10px 8px 8px;
         border-radius: 14px;
-        border: 1px solid var(--dsw-alias-border-default, #30363d);
+        border: 1px solid var(--lab-alias-border-default, #30363d);
         background:
           linear-gradient(160deg, rgba(255,255,255,0.06), transparent 55%),
-          var(--dsw-alias-bg-subtle, #161b22);
+          var(--lab-alias-bg-subtle, #161b22);
         box-shadow: 0 18px 40px rgba(0,0,0,0.45);
         text-align: center;
         cursor: pointer;
@@ -210,10 +210,10 @@
         transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
       }
       .tf3d-stage:hover {
-        border-color: var(--dsw-alias-border-strong, #484f58);
+        border-color: var(--lab-alias-border-strong, #484f58);
         background:
           linear-gradient(160deg, rgba(255,255,255,0.10), transparent 55%),
-          var(--dsw-alias-bg-elevated, #1f252d);
+          var(--lab-alias-bg-elevated, #1f252d);
       }
       .tf3d-stage.active {
         box-shadow: 0 0 0 1px currentColor, 0 18px 50px rgba(0,0,0,0.6);
@@ -270,8 +270,8 @@
         max-width: 310px;
         padding: 12px 14px;
         border-radius: 12px;
-        border: 1px solid var(--dsw-alias-border-default, #30363d);
-        background: color-mix(in srgb, var(--dsw-alias-bg-subtle, #161b22) 92%, transparent);
+        border: 1px solid var(--lab-alias-border-default, #30363d);
+        background: color-mix(in srgb, var(--lab-alias-bg-subtle, #161b22) 92%, transparent);
         backdrop-filter: blur(14px);
         font-size: 12px;
         line-height: 1.45;
@@ -299,8 +299,8 @@
         overflow: auto;
         padding: 16px;
         border-radius: 14px;
-        border: 1px solid var(--dsw-alias-border-default, #30363d);
-        background: color-mix(in srgb, var(--dsw-alias-bg-subtle, #161b22) 94%, transparent);
+        border: 1px solid var(--lab-alias-border-default, #30363d);
+        background: color-mix(in srgb, var(--lab-alias-bg-subtle, #161b22) 94%, transparent);
         backdrop-filter: blur(16px);
         box-shadow: 0 18px 50px rgba(0,0,0,0.5);
         z-index: 14;
@@ -314,14 +314,14 @@
         margin: 0 0 12px;
         font-size: 12px;
         line-height: 1.55;
-        color: var(--dsw-alias-text-secondary, #8b949e);
+        color: var(--lab-alias-text-secondary, #8b949e);
       }
       .tf3d-formula {
         margin: 10px 0 12px;
         padding: 10px 12px;
         border-radius: 10px;
-        border: 1px solid var(--dsw-alias-border-subtle, #21262d);
-        background: var(--dsw-alias-bg-base, #0d1117);
+        border: 1px solid var(--lab-alias-border-subtle, #21262d);
+        background: var(--lab-alias-bg-base, #0d1117);
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: 11px;
         line-height: 1.5;
@@ -361,7 +361,7 @@
     /* ------------------------------------------------------------------ */
 
     function injectStyles() {
-      const id = 'dsh-transformer-lab-styles'
+      const id = 'transformer-lab-styles'
       if (document.getElementById(id)) return
       const style = document.createElement('style')
       style.id = id
@@ -484,7 +484,7 @@
           },
         },
         h('div', { className: 'tf3d-stage-icon' }, stage.icon),
-        h('div', { className: 'tf3d-stage-title', style: { color: 'var(--dsw-alias-text-primary, #e6edf3)' } }, stage.title),
+        h('div', { className: 'tf3d-stage-title', style: { color: 'var(--lab-alias-text-primary, #e6edf3)' } }, stage.title),
       )
     }
 
