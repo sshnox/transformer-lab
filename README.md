@@ -95,7 +95,7 @@ For a quick manual check, run a forward pass, open each stage, choose an incorre
 
 ## Acknowledgments
 
-Built and maintained by **Shoaib Shah** ([sshnox](https://github.com/sshnox)). Developed with AI assistance. React is provided by Meta and contributors under its MIT license.
+Built and maintained by **Shoaib Shah** ([sshnox](https://github.com/sshnox)). React is provided by Meta and contributors under its MIT license.
 
 ## Contributing
 
