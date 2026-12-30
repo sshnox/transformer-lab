@@ -96,3 +96,12 @@ header button{padding:7px;font-size:12px}
 #visual .map.dense button{font-size:0}
 #visual .map.dense span{font-size:9px}
 }
+@media(max-width:520px){
+ header .bar{display:grid;grid-template-columns:auto 1fr auto;gap:8px}
+ header .spacer{display:none}
+ #theme{grid-column:3;grid-row:1}
+ #guide{grid-column:1/3;grid-row:2}
+ #mode{grid-column:3;grid-row:2}
+ header button{min-height:38px}
+ #theme{justify-self:end;width:40px}
+}

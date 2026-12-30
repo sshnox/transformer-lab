@@ -1,102 +1,43 @@
 # Transformer Lab
 
-An interactive 3D learning playground for exploring how text moves through a Transformer pipeline.
+**Neural Observatory · v2.0.0 preview** · [Live site](https://sshnox.github.io/transformer-lab/) · [Changes](CHANGELOG.md) · [Source paper](https://arxiv.org/abs/1706.03762)
 
-I built this project to make the main ideas behind Transformers easier to explore visually. Instead of starting with a full model implementation, I wanted a small browser-based lab where you can inspect each stage, follow a forward-pass animation, and experiment with an attention distribution.
+Follow a token through two tiny Transformer blocks. Select an attention cell to see the arithmetic behind its color, then change the mask or temperature and watch the values update.
 
-**[Try the live demo](https://sshnox.github.io/transformer-lab/)**
+![Dark desktop view of the seven-stage pipeline and attention inspector](docs/preview.png)
 
-## Features
+## Try it in a minute
 
-- CSS 3D scene with draggable orbit and scroll-to-zoom controls.
-- Six stages: tokenization, embeddings, position information, attention, feed-forward, and output.
-- Clickable stage explanations and example formulas.
-- Animated forward pass with a progress indicator.
-- A token-selection challenge with feedback and points.
-- An attention temperature slider and a live table of illustrative weights.
-- Keyboard-accessible stage and answer controls.
+Open [index.html](index.html) in a browser after downloading this branch. The live site follows main. No server, network connection or API key is required.
 
-## What this demonstrates
+1. Select **it** in the default sentence. Read the last row of the heatmap from left to right. The diagonal cell shows attention to the token itself.
+2. Select a dot above the diagonal. Turn off **Causal mask** to let that query attend to later positions.
+3. Raise the attention temperature. Compare the largest and smallest visible weights in the same row. Before rounding, each row sums to one.
+4. Choose **Advanced** to inspect the matrices. Switch heads and blocks, then run a pass and answer a knowledge check.
 
-The lab shows a simplified conceptual pipeline:
+## What the numbers mean
 
-| Stage | Main idea |
-| --- | --- |
-| Tokenize | Convert text into token IDs. |
-| Embed | Look up a dense vector for each ID. |
-| Position | Add information about token order. |
-| Attention | Mix token representations using query, key, and value projections. |
-| Feed-forward | Transform each position through an MLP. |
-| Output | Project hidden states into vocabulary logits. |
+The tokenizer assigns IDs in order of first appearance. Punctuation counts toward the 12-token limit. The model combines eight-dimensional embeddings and sinusoidal positions. Each block has two four-dimensional heads, residual connections, post-layer normalization and a 16-unit ReLU feed-forward layer.
 
-The challenge uses **preset attention probabilities**, not values extracted from a trained model. At the default temperature, “animal” has a weight of 0.62. Temperature applies `pᵢ^(1/T) / Σⱼ pⱼ^(1/T)` to these probabilities, equivalent to applying softmax to log probabilities divided by temperature.
+Each head computes `softmax((QKᵀ / √4 + mask) / T) V`. Masked entries receive zero weight. The final block projects back onto the input vocabulary using the embedding weights.
 
-This is a teaching aid, not a numerical Transformer implementation. It does not run tokenization, embedding lookup, Q/K/V projection, matrix multiplication, or text generation. The animated cubes represent data flow only. It omits residual connections, layer normalization, multiple heads, causal masking, and stacked layers. Sinusoidal position encoding and ReLU are illustrative choices, not universal features of modern language models. Attention weights alone do not establish linguistic meaning or explain model behavior.
+Weights are fixed and untrained. Probabilities illustrate the computation and cannot predict natural language reliably. Changing the sentence can change the vocabulary used for output probabilities even when attention is causal.
 
-## Getting started
+## Development
 
-### Use it online
+- [model.js](model.js) performs the numerical computation.
+- [scene.js](scene.js) draws the rotatable SVG pipeline.
+- [app.js](app.js) connects the inspector, playback and quizzes.
+- [lab.css](lab.css) defines both themes and responsive layouts.
 
-Open the [live demo](https://sshnox.github.io/transformer-lab/) in a modern browser. There is nothing to install.
+Run from the repository root with Node.js 24, Python 3.9+ and Google Chrome on Linux.
 
-### Run locally
-
-```bash
-git clone https://github.com/sshnox/transformer-lab.git
-cd transformer-lab
-python3 -m http.server 8000
+```sh
+node --test tests/model.test.js
+python3 bundle.py
+bash tests/browser.sh
 ```
 
-Open `http://localhost:8000`. You can also download the ZIP, extract it, and open `index.html` directly. Internet access is needed to load React and React DOM from jsDelivr.
+The bundle is a self-contained HTML file. The browser checks exercise it at 390 and 1440 pixels. [GitHub Actions](../../actions) uploads both screenshots and the HTML as **lab-previews**.
 
-## Controls
-
-| Action | Control |
-| --- | --- |
-| Rotate the scene | Drag the empty scene area. |
-| Zoom | Scroll over the scene. |
-| Inspect a stage | Click a stage card or its navigation button. |
-| Start the animation | Click **Run forward pass**. |
-| Answer the challenge | Click a cube or an answer button. |
-| Adjust attention weights | Open **Attention**, then move **Temperature**. |
-| Start over | Click **Reset** to clear the score, view, and challenge. |
-
-Each correct challenge answer earns 10 points. A new forward pass starts a new round; Reset clears the accumulated score. All state stays in memory and resets on page refresh.
-
-## Tech stack
-
-- HTML and plain JavaScript
-- React 18.3.1 and React DOM 18.3.1
-- CSS 3D transforms and SVG attention arcs
-- GitHub Pages for static hosting
-
-No WebGL, backend, API key, model download, or build step is required.
-
-## Project structure
-
-| File | Purpose |
-| --- | --- |
-| `index.html` | Browser entry point. |
-| `app.js` | Interactive lab, calculations, and styles. |
-| `README.md` | Learning goals, setup, and controls. |
-| `.nojekyll` | Static GitHub Pages publishing. |
-
-## Deployment
-
-GitHub Pages serves `main` from the repository root. Changes committed to `main` are automatically republished. The repository and live site are public.
-
-## Development and checks
-
-```bash
-node --check app.js
-```
-
-For a quick manual check, run a forward pass, open each stage, choose an incorrect answer and then “animal”, adjust the attention temperature, and confirm Reset clears the score.
-
-## Acknowledgments
-
-Built and maintained by **Shoaib Shah** ([sshnox](https://github.com/sshnox)). React is provided by Meta and contributors under its MIT license.
-
-## Contributing
-
-Suggestions and fixes are welcome. Open an issue with the behavior you expected, what happened, and your browser details. For changes to the learning content, include a primary reference and explain how the change improves accuracy.
+Built and maintained by [Shoaib Shah](https://github.com/sshnox).

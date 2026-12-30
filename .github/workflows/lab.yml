@@ -18,8 +18,11 @@ jobs:
         with:
           node-version: 24
       - run: node --test tests/model.test.js
+      - run: python3 bundle.py
       - run: bash tests/browser.sh
       - uses: actions/upload-artifact@v4
         with:
           name: lab-previews
-          path: screenshots/
+          path: |
+            screenshots/
+            Transformer-Lab-v2.html

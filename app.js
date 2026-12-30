@@ -107,7 +107,7 @@ function attention(m){
       b.title=label(i)+' → '+label(j)+' · '+(masked?'Masked':pct(x));
       b.setAttribute('aria-label',b.title);
       b.style.setProperty('--p',Math.sqrt(x)*100+'%');
-      b.style.setProperty('--ink',x>.29?'#041e29':'var(--text)');
+      b.style.setProperty('--ink',x>.21?'#041e29':'var(--text)');
       if(masked)b.className='masked';
       b.onclick=()=>inspect(i,j);
       map.append(b);
@@ -164,7 +164,7 @@ function go(i){
 }
 function ask(){
   const n=data.tokens.length;
-  const target=n-1-round%Math.max(1,n-1);
+  const target=n-1-Math.floor(round/2)%Math.max(1,n-1);
   const weights=head().weights[target];
   const output=round%2===1;
   const row=output?data.probabilities[target]:weights;
@@ -216,7 +216,7 @@ $('reset').onclick=()=>{
 };
 $('play').onclick=()=>{
   if(timer){stop();$('play').textContent='▶ Continue';return;}
-  if($('play').textContent!=='▶ Continue'){stage=0;render();}
+  if($('play').textContent!=='▶ Continue'){go(0);}
   $('play').textContent='Ⅱ Pause';
   timer=setInterval(()=>{
     stage++;

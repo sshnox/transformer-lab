@@ -7,7 +7,9 @@ try {
   check($('scene').querySelectorAll('g').length===7,'stage count');
   $('answers').children[question.answer].click();
   check(score===10,'quiz');
-  click('play');click('play');click('play');click('reset');
+  click('play');click('play');click('play');
+  $('answers').children[question.answer].click();
+  check(score===10 && $('matrix').value==='ids','replay');click('reset');
   check(!timer && score===0,'reset');
   click('mode');change('head',1);change('layer',1);change('temp',2);
   check($('table').querySelectorAll('tr').length===9,'matrix');
