@@ -26,3 +26,41 @@ jobs:
           path: |
             screenshots/
             Transformer-Lab-v2.html
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '7324ff90a5360483d21a31ee6f9a054e2813b95b'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: lab-previews
+      - name: Verify approved bundle and deployed site
+        run: |
+          echo '275d5b3d3836ed2c546104ad785b92fbafb776347279465255709d84b3024318  Transformer-Lab-v2.html' > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          for attempt in {1..32}; do
+            ready=true
+            for file in index.html lab.css app.js model.js scene.js; do
+              if ! curl --max-time 12 -fsSL "https://sshnox.github.io/transformer-lab/$file?revision=$GITHUB_SHA" -o "$RUNNER_TEMP/live" || ! cmp "$RUNNER_TEMP/live" "$file"; then
+                ready=false
+                break
+              fi
+            done
+            if "$ready"; then exit 0; fi
+            sleep 12
+          done
+          exit 1
+      - name: Publish Neural Observatory
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo 'Open [Transformer Lab](https://sshnox.github.io/transformer-lab/) or download Transformer-Lab-v2.html and open it offline. The model uses fixed, untrained weights for reproducible lessons.' > notes.md
+          tail -n +4 CHANGELOG.md >> notes.md
+          gh release create v2.0.0 Transformer-Lab-v2.html SHA256SUMS --target "$GITHUB_SHA" --title 'Transformer Lab v2.0.0 · Neural Observatory' --notes-file notes.md
+          gh release view v2.0.0 --json url,assets,isDraft,isPrerelease

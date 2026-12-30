@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 — Neural Observatory (unreleased)
+## 2.0.0 — Neural Observatory (2026-12-30)
 
 - Trace a custom sequence through two deterministic Transformer blocks.
 - Inspect individual attention scores, self-attention, causal masking and output probabilities.

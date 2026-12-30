@@ -1,6 +1,6 @@
 # Transformer Lab
 
-**Neural Observatory · v2.0.0 preview** · [Live site](https://sshnox.github.io/transformer-lab/) · [Changes](CHANGELOG.md) · [Source paper](https://arxiv.org/abs/1706.03762)
+**Neural Observatory · v2.0.0** · [Live site](https://sshnox.github.io/transformer-lab/) · [Changes](CHANGELOG.md) · [Source paper](https://arxiv.org/abs/1706.03762)
 
 Follow a token through two tiny Transformer blocks. Select an attention cell to see the arithmetic behind its color, then change the mask or temperature and watch the values update.
 
@@ -8,7 +8,7 @@ Follow a token through two tiny Transformer blocks. Select an attention cell to 
 
 ## Try it in a minute
 
-Open [index.html](index.html) in a browser after downloading this branch. The live site follows main. No server, network connection or API key is required.
+[Download the offline HTML](https://github.com/sshnox/transformer-lab/releases/download/v2.0.0/Transformer-Lab-v2.html) and open it in a browser. No server, network connection or API key is required after download.
 
 1. Select **it** in the default sentence. Read the last row of the heatmap from left to right. The diagonal cell shows attention to the token itself.
 2. Select a dot above the diagonal. Turn off **Causal mask** to let that query attend to later positions.
@@ -38,6 +38,6 @@ python3 bundle.py
 bash tests/browser.sh
 ```
 
-The bundle is a self-contained HTML file. The browser checks exercise it at 390 and 1440 pixels. [GitHub Actions](../../actions) uploads both screenshots and the HTML as **lab-previews**.
+The bundle is a self-contained HTML file. The browser checks exercise it at 390 and 1440 pixels. [GitHub Actions](https://github.com/sshnox/transformer-lab/actions) uploads both screenshots and the HTML as **lab-previews**.
 
 Built and maintained by [Shoaib Shah](https://github.com/sshnox).
