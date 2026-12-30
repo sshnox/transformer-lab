@@ -1,6 +1,51 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Explore a Transformer pipeline in an interactive CSS 3D lab by Shoaib Shah."><title>Transformer Lab | Shoaib Shah</title><style>html,body,#app{height:100%;margin:0;background:#0d1117;color:#e6edf3;font-family:system-ui,sans-serif}*{box-sizing:border-box}#loading{padding:24px}a{color:#56ccf2}</style></head>
-<body><div id="app"><p id="loading">Loading Transformer Lab… If this stays visible, check your internet connection and reload.</p></div><noscript>Enable JavaScript to use the lab.</noscript>
-<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-<script src="app.js"></script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Trace two tiny Transformer blocks from tokens to probabilities, one calculation at a time.">
+<title>Transformer Lab · Neural Observatory</title>
+<link rel="stylesheet" href="lab.css">
+</head>
+<body>
+<header><div class="wrap bar">
+<svg class="logo" viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 42 13 22 24 2 13Z M2 22 22 33 42 22 M2 31 22 42 42 31"/><circle cx="22" cy="13" r="3" fill="currentColor"/></svg>
+<div><strong>Transformer Lab</strong><small>NEURAL OBSERVATORY</small></div>
+<div class="spacer"></div><button id="guide">Field guide</button><button id="mode" aria-pressed="false">Advanced</button><button id="theme" aria-label="Toggle light and dark themes">◐</button>
+</div></header>
+<main class="wrap">
+<section class="input card">
+<form id="entry"><label for="prompt">Input sequence</label><select id="example" aria-label="Example sentences"><option value="">Examples</option><option>The animal didn't cross the street because it</option><option>Time flies like an arrow</option><option>The cat saw the cat</option><option>Attention changes with context.</option><option>Data tells a story</option></select>
+<input id="prompt" required maxlength="160" spellcheck="false" autocomplete="off" value="The animal didn't cross the street because it"><button class="primary">Apply text</button></form>
+<div id="error" role="alert"></div>
+<div class="bar controls"><div id="tokens" class="bar"></div><span id="count"></span><button id="reset">Reset</button></div>
+</section>
+<div class="split">
+<section class="card space">
+<div class="bar"><span class="tag">01 / PIPELINE</span><div class="spacer"></div><button id="back" aria-label="Previous stage">←</button><button id="play" class="primary">▶ Run pass</button><button id="next" aria-label="Next stage">→</button></div>
+<div id="scene" tabindex="0" role="group" aria-label="3D pipeline. Drag to rotate, use arrow keys to rotate and plus or minus to zoom."></div>
+<div class="bar camera"><small>Drag to orbit · Scroll to zoom</small><div class="spacer"></div><button id="minus" aria-label="Zoom out">−</button><button id="home" aria-label="Center view">◎</button><button id="plus" aria-label="Zoom in">+</button></div>
+<nav id="stages" aria-label="Computation stages"></nav>
+</section>
+<section class="card inspect">
+<div class="bar"><span class="tag">02 / INSPECTOR</span><div class="spacer"></div><select id="layer" aria-label="Transformer block"><option value="0">Block 1</option><option value="1">Block 2</option></select><select id="head" aria-label="Attention head"><option value="0">Head 1</option><option value="1">Head 2</option></select></div>
+<h1 id="title"></h1><p id="lesson"></p>
+<div id="visual"></div>
+<div class="tuning">
+<label><input id="mask" type="checkbox" checked> Causal mask</label>
+<label for="temp">Attention T <output id="value">1.00</output></label><input type="range" id="temp" min=".25" max="2" step=".05" value="1">
+</div>
+<div id="formula"></div>
+</section>
+</div>
+<section id="advanced" class="card" hidden><div class="bar"><span class="tag">MATRIX EXPLORER</span><select id="matrix" aria-label="Matrix"></select><span id="shape"></span></div><div id="table"></div><p id="math"></p></section>
+<section class="card quiz"><div class="bar"><span class="tag">03 / KNOWLEDGE CHECK</span><div class="spacer"></div><strong id="score"></strong><button id="new">Next question</button></div><p id="question"></p><div id="answers" class="bar"></div><div id="feedback" role="status"></div></section>
+<footer>Two untrained blocks · Deterministic teaching weights · Runs locally <a href="https://github.com/sshnox/transformer-lab">Source ↗</a> · Shoaib Shah</footer>
+</main>
+<dialog id="book"><form method="dialog"><button>Close</button></form><h2>Field guide</h2>
+<p>This tiny model computes every number in your browser. Its weights are fixed and untrained. A high attention score is not evidence that the model understands a sentence.</p>
+<ol><li>Apply a sentence. Select any token to trace that position.</li><li>Run a pass or step with the arrows. The scene replays the computed stages.</li><li>At Attention, compare the two heads. Select a cell for the score that produced it.</li><li>Try a middle token. Disable the causal mask, then increase temperature to spread attention more evenly.</li><li>Switch to Advanced to inspect the intermediate matrices. Output uses the final block and the input vocabulary.</li></ol>
+<h3>Glossary</h3><div id="glossary"></div>
+<p><a href="https://arxiv.org/abs/1706.03762">Vaswani et al. · Attention Is All You Need ↗</a></p></dialog>
+<script src="model.js"></script><script src="scene.js"></script><script src="app.js"></script>
+</body></html>

@@ -1,812 +1,243 @@
-(function () {
-  const React = window.React;
-    const h = React.createElement
-
-    /* ------------------------------------------------------------------ */
-    /*  Constants                                                          */
-    /* ------------------------------------------------------------------ */
-
-    const PANEL_ID = 'transformer-lab'
-    const NS = 'transformer-lab'
-
-    const STAGES = [
-      {
-        id: 'tokens',
-        title: 'Tokenize',
-        icon: '🔤',
-        z: -260,
-        color: '#56ccf2',
-        formula: 'text → tokens → ids',
-        description:
-          'Raw text is split into tokens. Each token is mapped to an integer ID.',
-      },
-      {
-        id: 'embed',
-        title: 'Embed',
-        icon: '🧊',
-        z: -130,
-        color: '#6fcf97',
-        formula: 'E = Embedding(token_id)',
-        description:
-          'Token IDs index into an embedding matrix. The result is a dense vector of size d_model.',
-      },
-      {
-        id: 'pos',
-        title: 'Position',
-        icon: '〰️',
-        z: 0,
-        color: '#f2c94c',
-        formula:
-          'PE(pos,2i)=sin(pos/10000^{2i/d_model})\nPE(pos,2i+1)=cos(pos/10000^{2i/d_model})',
-        description:
-          'Sinusoidal positional encodings are added so the model knows word order.',
-      },
-      {
-        id: 'attention',
-        title: 'Attention',
-        icon: '👁️',
-        z: 130,
-        color: '#bb6bd9',
-        formula:
-          'Attention(Q,K,V)=softmax(QKᵀ/√d_k)V',
-        description:
-          'Queries, keys and values are projected from the embeddings. Scaled dot-product attention decides which tokens to focus on.',
-      },
-      {
-        id: 'ffn',
-        title: 'Feed-Forward',
-        icon: '⚙️',
-        z: 260,
-        color: '#f2994a',
-        formula: 'FFN(x)=max(0,xW₁+b₁)W₂+b₂',
-        description:
-          'A position-wise two-layer MLP expands the representation and projects it back.',
-      },
-      {
-        id: 'output',
-        title: 'Output',
-        icon: '🎯',
-        z: 390,
-        color: '#eb5757',
-        formula: 'logits = xW_out  →  softmax',
-        description:
-          'The final hidden state is projected to vocabulary logits and normalised into next-token probabilities.',
-      },
-    ]
-
-    const TOKENS = [
-      'The',
-      'animal',
-      "didn't",
-      'cross',
-      'the',
-      'street',
-      'because',
-      'it',
-    ]
-
-    /** Illustrative attention probabilities; not measured model outputs. */
-    const ATTENTION_PRIORS = [0.02, 0.62, 0.03, 0.05, 0.02, 0.10, 0.04, 0.12]
-
-    const CORRECT_ATTENTION_INDEX = 1 // "animal"
-
-    /* ------------------------------------------------------------------ */
-    /*  Styles                                                             */
-    /* ------------------------------------------------------------------ */
-
-    const CSS = `
-      .tf3d-root {
-        box-sizing: border-box;
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-        overflow: hidden;
-        color: var(--lab-alias-text-primary, #e6edf3);
-        background: var(--lab-alias-bg-base, #0d1117);
-        font-family: var(--lab-font-family, ui-sans-serif, system-ui, sans-serif);
-      }
-
-      /* macOS native window buttons live at the very top-left.
-         Reserve their vertical space so the toolbar never sits underneath. */
-      .tf3d-safe-area { height: 0; flex: none; }
-      html[data-platform="darwin"] .tf3d-safe-area {
-        height: max(
-          var(--lab-frame-top-clearance, 48px),
-          env(titlebar-area-height, 0px)
-        );
-      }
-
-      .tf3d-toolbar {
-        flex: none;
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        padding: 10px 16px;
-        background: color-mix(in srgb, var(--lab-alias-bg-base, #0d1117) 78%, transparent);
-        backdrop-filter: blur(12px);
-        border-bottom: 1px solid var(--lab-alias-border-subtle, #21262d);
-        z-index: 20;
-      }
-
-      .tf3d-title {
-        font-size: 14px;
-        font-weight: 650;
-        letter-spacing: 0.01em;
-        white-space: nowrap;
-      }
-
-      .tf3d-spacer { flex: 1; }
-
-      .tf3d-btn {
-        appearance: none;
-        border: 1px solid var(--lab-alias-border-default, #30363d);
-        background: var(--lab-alias-bg-subtle, #161b22);
-        color: inherit;
-        font: inherit;
-        font-size: 12px;
-        border-radius: 7px;
-        padding: 5px 11px;
-        cursor: pointer;
-        white-space: nowrap;
-      }
-      .tf3d-btn:hover { background: var(--lab-alias-bg-elevated, #1f252d); }
-      .tf3d-btn.primary {
-        background: #6fcf97;
-        border-color: #6fcf97;
-        color: #08110c;
-        font-weight: 700;
-      }
-      .tf3d-btn:disabled { opacity: 0.45; cursor: default; }
-
-      .tf3d-score {
-        font-size: 12px;
-        font-variant-numeric: tabular-nums;
-        color: var(--lab-alias-text-secondary, #8b949e);
-      }
-
-      .tf3d-body {
-        flex: 1;
-        min-height: 0;
-        position: relative;
-        overflow: hidden;
-      }
-
-      .tf3d-viewport {
-        position: absolute;
-        inset: 0;
-        perspective: 1200px;
-        overflow: hidden;
-        cursor: grab;
-        touch-action: none;
-        user-select: none;
-      }
-      .tf3d-viewport:active { cursor: grabbing; }
-
-      .tf3d-scene {
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        width: 0;
-        height: 0;
-        transform-style: preserve-3d;
-        transition: transform 0.08s linear;
-      }
-
-      .tf3d-stage {
-        position: absolute;
-        width: 160px;
-        min-height: 78px;
-        padding: 10px 8px 8px;
-        border-radius: 14px;
-        border: 1px solid var(--lab-alias-border-default, #30363d);
-        background:
-          linear-gradient(160deg, rgba(255,255,255,0.06), transparent 55%),
-          var(--lab-alias-bg-subtle, #161b22);
-        box-shadow: 0 18px 40px rgba(0,0,0,0.45);
-        text-align: center;
-        cursor: pointer;
-        transform-style: preserve-3d;
-        backface-visibility: hidden;
-        transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
-      }
-      .tf3d-stage:hover {
-        border-color: var(--lab-alias-border-strong, #484f58);
-        background:
-          linear-gradient(160deg, rgba(255,255,255,0.10), transparent 55%),
-          var(--lab-alias-bg-elevated, #1f252d);
-      }
-      .tf3d-stage.active {
-        box-shadow: 0 0 0 1px currentColor, 0 18px 50px rgba(0,0,0,0.6);
-      }
-      .tf3d-stage-icon { font-size: 22px; line-height: 1; }
-      .tf3d-stage-title {
-        margin-top: 6px;
-        font-size: 12px;
-        font-weight: 650;
-      }
-
-      .tf3d-token {
-        position: absolute;
-        width: 64px;
-        height: 64px;
-        transform-style: preserve-3d;
-        cursor: pointer;
-      }
-      .tf3d-token-face {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 12px;
-        font-weight: 650;
-        color: #08110c;
-        background: #56ccf2;
-        border: 1px solid rgba(0,0,0,0.25);
-        border-radius: 6px;
-        backface-visibility: hidden;
-      }
-      .tf3d-token.active .tf3d-token-face {
-        background: #f2c94c;
-        box-shadow: 0 0 18px rgba(242,201,76,0.6);
-      }
-
-      .tf3d-attention-svg {
-        position: absolute;
-        left: 50%;
-        top: 50%;
-        width: 1100px;
-        height: 500px;
-        margin-left: -550px;
-        margin-top: -250px;
-        pointer-events: none;
-        overflow: visible;
-      }
-
-      .tf3d-hint {
-        position: absolute;
-        left: 16px;
-        bottom: 16px;
-        max-width: 310px;
-        padding: 12px 14px;
-        border-radius: 12px;
-        border: 1px solid var(--lab-alias-border-default, #30363d);
-        background: color-mix(in srgb, var(--lab-alias-bg-subtle, #161b22) 92%, transparent);
-        backdrop-filter: blur(14px);
-        font-size: 12px;
-        line-height: 1.45;
-        box-shadow: 0 12px 32px rgba(0,0,0,0.45);
-        z-index: 12;
-      }
-      .tf3d-hint { max-width: 470px; }
-      .token-choices { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:10px; }
-      .stage-nav { display:flex; gap:8px; padding:10px 16px; flex-wrap:wrap; border-bottom:1px solid #21262d; }
-      .lab-note { color:#8b949e; padding:8px 16px; font-size:12px; }
-      .weight-list { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:10px 0; font-size:12px; }
-      button:focus-visible, [role=button]:focus-visible { outline:2px solid #56ccf2; outline-offset:3px; }
-      .tf3d-toolbar { flex-wrap:wrap; }
-      @media(max-width:720px) { .tf3d-hint { left:8px; right:8px; bottom:8px; max-width:none; } .tf3d-detail { left:8px; right:8px; top:8px; bottom:180px; width:auto !important; } .tf3d-body { min-height:400px; } .tf3d-root { overflow:auto; } }
-      .tf3d-hint strong { display: block; margin-bottom: 4px; font-size: 12px; }
-      .tf3d-hint .correct { color: #6fcf97; }
-      .tf3d-hint .wrong { color: #eb5757; }
-
-      .tf3d-detail {
-        position: absolute;
-        right: 16px;
-        top: 16px;
-        bottom: 16px;
-        width: min(340px, 40vw);
-        overflow: auto;
-        padding: 16px;
-        border-radius: 14px;
-        border: 1px solid var(--lab-alias-border-default, #30363d);
-        background: color-mix(in srgb, var(--lab-alias-bg-subtle, #161b22) 94%, transparent);
-        backdrop-filter: blur(16px);
-        box-shadow: 0 18px 50px rgba(0,0,0,0.5);
-        z-index: 14;
-      }
-      .tf3d-detail h2 {
-        margin: 0 0 6px;
-        font-size: 15px;
-        line-height: 1.2;
-      }
-      .tf3d-detail p {
-        margin: 0 0 12px;
-        font-size: 12px;
-        line-height: 1.55;
-        color: var(--lab-alias-text-secondary, #8b949e);
-      }
-      .tf3d-formula {
-        margin: 10px 0 12px;
-        padding: 10px 12px;
-        border-radius: 10px;
-        border: 1px solid var(--lab-alias-border-subtle, #21262d);
-        background: var(--lab-alias-bg-base, #0d1117);
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 11px;
-        line-height: 1.5;
-        white-space: pre-wrap;
-        color: #f2c94c;
-      }
-      .tf3d-slider-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-top: 10px;
-      }
-      .tf3d-slider-row label { font-size: 11px; white-space: nowrap; }
-      .tf3d-slider-row input { width: 100%; accent-color: #bb6bd9; }
-
-      .tf3d-close {
-        position: absolute;
-        right: 10px;
-        top: 8px;
-        border: 0;
-        background: transparent;
-        color: inherit;
-        font-size: 18px;
-        cursor: pointer;
-        opacity: 0.6;
-      }
-      .tf3d-close:hover { opacity: 1; }
-
-      @media (max-width: 720px) {
-        .tf3d-detail { width: min(300px, 70vw); }
-        .tf3d-stage { width: 130px; min-height: 66px; }
-      }
-    `
-
-    /* ------------------------------------------------------------------ */
-    /*  Helpers                                                            */
-    /* ------------------------------------------------------------------ */
-
-    function injectStyles() {
-      const id = 'transformer-lab-styles'
-      if (document.getElementById(id)) return
-      const style = document.createElement('style')
-      style.id = id
-      style.textContent = CSS
-      document.head.appendChild(style)
-    }
-
-    function normaliseWeights(logits, temperature) {
-      const t = Math.max(0.25, temperature)
-      const scaled = logits.map((v) => Math.pow(v, 1 / t))
-      const sum = scaled.reduce((a, b) => a + b, 0)
-      return scaled.map((v) => v / sum)
-    }
-
-    /* ------------------------------------------------------------------ */
-    /*  Icon                                                               */
-    /* ------------------------------------------------------------------ */
-
-    function LabIcon({ size = 18 }) {
-      return h(
-        'svg',
-        {
-          width: size,
-          height: size,
-          viewBox: '0 0 24 24',
-          fill: 'none',
-          'aria-hidden': true,
-          focusable: false,
-        },
-        h('path', {
-          d: 'M12 3 21 8v8l-9 5-9-5V8l9-5Z',
-          stroke: 'currentColor',
-          strokeWidth: 1.7,
-          strokeLinejoin: 'round',
-        }),
-        h('path', {
-          d: 'M3 8l9 5 9-5M12 13v8',
-          stroke: 'currentColor',
-          strokeWidth: 1.2,
-          opacity: 0.65,
-        }),
-        h('circle', {
-          cx: 12,
-          cy: 12,
-          r: 2.1,
-          fill: 'currentColor',
-          opacity: 0.9,
-        }),
-      )
-    }
-
-    /* ------------------------------------------------------------------ */
-    /*  Token cube                                                         */
-    /* ------------------------------------------------------------------ */
-
-    function TokenCube({ label, index, x, z, active, onClick }) {
-      const size = 64
-      const half = size / 2
-      const faces = [
-        { transform: `rotateY(0deg) translateZ(${half}px)`, className: 'front' },
-        { transform: `rotateY(90deg) translateZ(${half}px)`, className: 'right' },
-        { transform: `rotateY(180deg) translateZ(${half}px)`, className: 'back' },
-        { transform: `rotateY(-90deg) translateZ(${half}px)`, className: 'left' },
-        { transform: `rotateX(90deg) translateZ(${half}px)`, className: 'top' },
-        { transform: `rotateX(-90deg) translateZ(${half}px)`, className: 'bottom' },
-      ]
-
-      return h(
-        'div',
-        {
-          className: `tf3d-token${active ? ' active' : ''}`,
-          style: {
-            transform: `translate3d(${x}px, 50px, ${z}px)`,
-            left: -size / 2,
-            top: -size / 2,
-          },
-          onClick: (event) => {
-            event.stopPropagation()
-            onClick(index)
-          },
-          title: label,
-          role: 'button', tabIndex: 0, 'aria-label': `Select token ${label} (${index + 1})`,
-          onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(index); } },
-        },
-        faces.map((face, i) =>
-          h(
-            'div',
-            {
-              key: i,
-              className: `tf3d-token-face ${face.className}`,
-              style: { transform: face.transform },
-            },
-            i === 0 ? label : '',
-          ),
-        ),
-      )
-    }
-
-    /* ------------------------------------------------------------------ */
-    /*  Stage card                                                         */
-    /* ------------------------------------------------------------------ */
-
-    function StageCard({ stage, index, active, onClick }) {
-      return h(
-        'div',
-        {
-          className: `tf3d-stage${active ? ' active' : ''}`,
-          role: 'button', tabIndex: 0, 'aria-label': `Inspect ${stage.title}`,
-          onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(stage); } },
-          style: {
-            left: -80,
-            top: -39,
-            transform: `translate3d(${(index - 2.5) * 165}px, -110px, ${stage.z * 0.45}px)`,
-            borderColor: active ? stage.color : undefined,
-            color: stage.color,
-          },
-          onClick: (event) => {
-            event.stopPropagation()
-            onClick(stage)
-          },
-        },
-        h('div', { className: 'tf3d-stage-icon' }, stage.icon),
-        h('div', { className: 'tf3d-stage-title', style: { color: 'var(--lab-alias-text-primary, #e6edf3)' } }, stage.title),
-      )
-    }
-
-    /* ------------------------------------------------------------------ */
-    /*  Main panel                                                         */
-    /* ------------------------------------------------------------------ */
-
-    function TransformerLabPanel() {
-      const [rotation, setRotation] = React.useState({ x: 28, y: -12 })
-      const [scale, setScale] = React.useState(0.74)
-      const [selectedStage, setSelectedStage] = React.useState(null)
-      const [running, setRunning] = React.useState(false)
-      const [progress, setProgress] = React.useState(0)
-      const [selectedToken, setSelectedToken] = React.useState(null)
-      const [challengeActive, setChallengeActive] = React.useState(true)
-      const [answered, setAnswered] = React.useState(null)
-      const [score, setScore] = React.useState(0)
-      const [temperature, setTemperature] = React.useState(1)
-
-      const dragRef = React.useRef(null)
-      const rafRef = React.useRef(null)
-
-      React.useEffect(() => {
-        injectStyles()
-      }, [])
-
-      /* ---------------- forward-pass animation ---------------- */
-      React.useEffect(() => {
-        if (!running) return
-        let start = performance.now()
-        const duration = 4800
-
-        const tick = (now) => {
-          const t = Math.min(1, (now - start) / duration)
-          setProgress(t)
-          if (t < 1) {
-            rafRef.current = requestAnimationFrame(tick)
-          } else {
-            setRunning(false)
-          }
-        }
-
-        rafRef.current = requestAnimationFrame(tick)
-        return () => cancelAnimationFrame(rafRef.current)
-      }, [running])
-
-      /* ---------------- orbit drag ---------------- */
-      const onPointerDown = (event) => {
-        if (event.target.closest('[role="button"], button, input')) return
-        dragRef.current = {
-          x: event.clientX,
-          y: event.clientY,
-          rotX: rotation.x,
-          rotY: rotation.y,
-        }
-        event.currentTarget.setPointerCapture?.(event.pointerId)
-      }
-
-      const onPointerMove = (event) => {
-        if (!dragRef.current) return
-        const dx = event.clientX - dragRef.current.x
-        const dy = event.clientY - dragRef.current.y
-        setRotation({
-          x: Math.max(-15, Math.min(85, dragRef.current.rotX - dy * 0.35)),
-          y: dragRef.current.rotY + dx * 0.35,
-        })
-      }
-
-      const onPointerUp = () => {
-        dragRef.current = null
-      }
-
-      /* ---------------- zoom ---------------- */
-      const onWheel = (event) => {
-        setScale((s) => Math.max(0.45, Math.min(1.6, s - event.deltaY * 0.0012)))
-      }
-
-      /* ---------------- actions ---------------- */
-      const runForward = () => {
-        if (running) return
-        setProgress(0)
-        setSelectedToken(null)
-        setAnswered(null)
-        setChallengeActive(true)
-        setRunning(true)
-      }
-
-      const resetScene = () => {
-        setRotation({ x: 28, y: -12 })
-        setScale(0.74)
-        setSelectedStage(null)
-        setScore(0)
-        setTemperature(1)
-        setProgress(0)
-        setRunning(false)
-        setSelectedToken(null)
-        setAnswered(null)
-        setChallengeActive(true)
-      }
-
-      const handleTokenClick = (index) => {
-        if (challengeActive) {
-          if (index === CORRECT_ATTENTION_INDEX) {
-            setAnswered('correct')
-            setScore((s) => s + 10)
-            setChallengeActive(false)
-          } else {
-            setAnswered('wrong')
-          }
-          setSelectedToken(index)
-          return
-        }
-        setSelectedToken((prev) => (prev === index ? null : index))
-      }
-
-      const weights = normaliseWeights(ATTENTION_PRIORS, temperature)
-      const tokenGroupZ = -180 + progress * 360
-
-      /* ---------------- attention beams ---------------- */
-      const tokenX = (i) => 90 + i * 130
-      const tokenY = 300
-      const targetIndex = 7
-      const targetX = tokenX(targetIndex)
-
-      const beams = weights.map((weight, i) => {
-        if (i === targetIndex) return null
-        const x1 = tokenX(i)
-        const y1 = tokenY
-        const x2 = targetX
-        const y2 = tokenY
-        const midX = (x1 + x2) / 2
-        const midY = y1 - 110
-        const active =
-          (challengeActive || answered === 'correct' || selectedToken !== null) &&
-          i === CORRECT_ATTENTION_INDEX
-        const opacity = active ? Math.min(1, 0.25 + weight * 2.2) : 0.12 + weight * 0.5
-        const width = active ? 3.5 : 1.2 + weight * 3
-
-        return h('path', {
-          key: i,
-          d: `M ${x1} ${y1} Q ${midX} ${midY} ${x2} ${y2}`,
-          fill: 'none',
-          stroke: i === CORRECT_ATTENTION_INDEX ? '#6fcf97' : '#56ccf2',
-          strokeWidth: width,
-          strokeLinecap: 'round',
-          opacity,
-          style: { transition: 'opacity 0.25s, stroke-width 0.25s' },
-        })
-      })
-
-      /* ---------------- render ---------------- */
-      return h(
-        'div',
-        { className: 'tf3d-root' },
-
-        /* macOS safe area — keeps the toolbar below the native window buttons */
-        h('div', { className: 'tf3d-safe-area' }),
-
-        /* toolbar */
-        h(
-          'div',
-          { className: 'tf3d-toolbar' },
-          h('div', { className: 'tf3d-title' }, 'Transformer Lab'),
-          h('div', { className: 'tf3d-spacer' }),
-          h(
-            'span',
-            { className: 'tf3d-score' },
-            `Score ${score}`,
-          ),
-          h(
-            'button',
-            {
-              className: 'tf3d-btn primary',
-              onClick: runForward,
-              disabled: running,
-            },
-            running ? 'Running…' : 'Run forward pass',
-          ),
-          h(
-            'button',
-            { className: 'tf3d-btn', onClick: resetScene },
-            'Reset',
-          ),
-        ),
-
-        h('nav', {className:'stage-nav', 'aria-label':'Transformer stages'}, STAGES.map((stage)=>h('button',{key:stage.id, className:'tf3d-btn', onClick:()=>setSelectedStage(stage)}, stage.title))),
-        h('div', {className:'lab-note'}, 'Drag to orbit · Scroll to zoom · Illustrative pipeline and preset weights, not a running language model.'),
-        h('progress', {value:progress, max:1, 'aria-label':'Forward pass progress', style:{width:'100%', height:4, border:0, flex:'none'}}),
-        /* 3D scene */
-        h(
-          'div',
-          { className: 'tf3d-body' },
-          h(
-            'div',
-            {
-              className: 'tf3d-viewport',
-              onPointerDown,
-              onPointerMove,
-              onPointerUp,
-              onPointerCancel: onPointerUp,
-              onWheel,
-            },
-            h(
-              'div',
-              {
-                className: 'tf3d-scene',
-                style: {
-                  transform: `rotateX(${rotation.x}deg) rotateY(${rotation.y}deg) scale(${scale})`,
-                },
-              },
-
-              /* stages */
-              STAGES.map((stage, index) =>
-                h(StageCard, {
-                  key: stage.id,
-                  index,
-                  stage,
-                  active: selectedStage?.id === stage.id,
-                  onClick: setSelectedStage,
-                }),
-              ),
-
-              /* token group */
-              h(
-                'div',
-                {
-                  style: {
-                    position: 'absolute',
-                    transformStyle: 'preserve-3d',
-                    transform: `translateZ(${tokenGroupZ}px)`,
-                  },
-                },
-                TOKENS.map((label, i) =>
-                  h(TokenCube, {
-                    key: i,
-                    label,
-                    index: i,
-                    x: tokenX(i) - 545,
-                    z: 0,
-                    active: selectedToken === i,
-                    onClick: handleTokenClick,
-                  }),
-                ),
-                h(
-                  'svg',
-                  {
-                    className: 'tf3d-attention-svg',
-                    viewBox: '0 0 1100 500',
-                    'aria-hidden': true,
-                  },
-                  beams,
-                ),
-              ),
-            ),
-          ),
-
-          /* challenge / hint card */
-          h(
-            'div',
-            { className: 'tf3d-hint', 'aria-live': 'polite' },
-            h('div', {className: 'token-choices'}, TOKENS.map((label,i)=>h('button',{key:i, className:'tf3d-btn', onClick:()=>handleTokenClick(i), 'aria-label':`Answer ${label} (${i+1})`},label))),
-            h('strong', null, challengeActive ? 'Challenge' : 'Result'),
-            answered === 'wrong' && challengeActive
-              ? h('span', {className: 'wrong', role: 'status'}, 'Not quite. Try the noun that the example is designed to connect with “it”.')
-              : challengeActive
-              ? h(
-                  'span',
-                  null,
-                  'Which token has the largest preset attention weight from “it”? Choose below or click a cube.',
-                )
-              : answered === 'correct'
-                ? h(
-                    'span',
-                    { className: 'correct' },
-                    `Correct! In this toy example, “animal” has the largest weight (${weights[1].toFixed(2)}). +10 points`,
-                  )
-                : h(
-                    'span',
-                    { className: 'wrong' },
-                    'Not quite. Look for the noun that "it" refers to.',
-                  ),
-          ),
-
-          /* stage details */
-          selectedStage &&
-            h(
-              'aside',
-              { className: 'tf3d-detail', 'aria-label': `${selectedStage.title} details` },
-              h(
-                'button',
-                {
-                  className: 'tf3d-close',
-                  onClick: () => setSelectedStage(null),
-                  'aria-label': 'Close details',
-                },
-                '×',
-              ),
-              h('h2', null, `${selectedStage.icon} ${selectedStage.title}`),
-              h('p', null, selectedStage.description),
-              h('div', { className: 'tf3d-formula' }, selectedStage.formula),
-
-              selectedStage.id === 'attention' && h('div', {className:'weight-list'}, weights.map((weight,i)=>h('div',{key:i}, `${TOKENS[i]}: ${(weight*100).toFixed(1)}%`))),
-              selectedStage.id === 'attention' &&
-                h(
-                  'div',
-                  { className: 'tf3d-slider-row' },
-                  h('label', { htmlFor: 'tf3d-temp' }, `Temperature ${temperature.toFixed(2)}`),
-                  h('input', {
-                    id: 'tf3d-temp',
-                    type: 'range',
-                    min: 0.4,
-                    max: 2,
-                    step: 0.05,
-                    value: temperature,
-                    onChange: (e) => setTemperature(Number(e.target.value)),
-                  }),
-                ),
-            ),
-        ),
-      )
-    }
-
-
-ReactDOM.createRoot(document.getElementById("app")).render(h(TransformerLabPanel));
-})();
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (tag,text) => {
+  const node = document.createElement(tag);
+  if(text != null) node.textContent = text;
+  return node;
+};
+const fixed = n => Number.isFinite(n) ? n.toFixed(3) : '−∞';
+const pct = x => x>0 && x<.0005 ? '<0.1%' : (100*x).toFixed(1)+'%';
+const best = row => row.indexOf(Math.max(...row));
+const initial = $('prompt').value;
+let data, token, key, stage=3, timer, score=0, round=0, solved=false, question;
+const names=['Tokens','Embedding','Position','Attention','Add & norm','Feed-forward','Output'];
+const notes=[
+  'Split words and punctuation, then number each distinct token in order of first appearance. Repeated tokens reuse the same ID.',
+  'Look up eight values for each token. This small, fixed vocabulary table is generated deterministically from each token.',
+  'Add a sinusoidal position vector to each embedding. The same word at a different position now has different coordinates.',
+  'Each row is a query. Columns are keys. Select a cell to follow its score and weight, including attention to itself.',
+  'Join both heads, project back to eight dimensions, then add the block input and normalize each row.',
+  'Process each token independently with a shared 8 → 16 → 8 network. A second residual and normalization finish the block.',
+  'Project the last block onto the input vocabulary. These are illustrative probabilities from untrained weights, not language predictions.'
+];
+const formulas=['IDs = index in local vocabulary','E = table[ID]','X = E + PE(position)','A = softmax((QKᵀ / √4 + mask) / T) · V',
+  'H = LayerNorm(X + Concat(heads) Wₒ)','Y = LayerNorm(H + ReLU(H W₁) W₂)','P = softmax(Y₂ Eᵀ)'];
+const choices=['ids','embeddings','positions','input','q','k','v','raw','scores','weights','context','mix','residual','hidden','relu','ff','output','logits','probabilities'];
+const block=()=>data.blocks[Number($('layer').value)];
+const head=()=>block().attention[Number($('head').value)];
+const label=i=>data.tokens[i]+' ['+(i+1)+']';
+function matrices(){
+  const {input,mix,residual,hidden,relu,ff,output}=block();
+  const {embeddings,positions,logits,probabilities}=data;
+  return {ids:data.ids.map(id=>[id]),embeddings,positions,input,...head(),mix,residual,hidden,relu,ff,output,logits,probabilities};
+}
+function compute(text){
+  data=Model.run(text,$('mask').checked,Number($('temp').value));
+  $('value').textContent=Number($('temp').value).toFixed(2);
+  key=best(head().weights[token] || head().weights.at(-1));
+}
+function buttons(node,items,action,selected=-1){
+  node.replaceChildren(...items.map((text,i)=>{
+    const b=el('button',text);
+    b.onclick=()=>action(i);
+    if(selected>=0)b.setAttribute('aria-pressed',String(i===selected));
+    return b;
+  }));
+}
+function selectToken(i){
+  token=i;
+  key=best(head().weights[i]);
+  render();
+}
+function matrixView(m){
+  if($('advanced').hidden)return;
+  const name=$('matrix').value, rows=m[name], table=el('table');
+  $('shape').textContent=rows.length+' × '+rows[0].length;
+  table.setAttribute('aria-label',name+' matrix');
+  const header=el('tr');
+  header.append(el('th','Token'));
+  rows[0].forEach((_,i)=>{
+    const column=['scores','raw','weights'].includes(name)?label(i):
+      ['logits','probabilities'].includes(name)?data.vocab[i]:i+1;
+    header.append(el('th',column));
+  });
+  table.append(header);
+  rows.forEach((row,i)=>{
+    const tr=el('tr');
+    if(i===token)tr.className='selected';
+    tr.append(el('th',label(i)),...row.map(x=>el('td',fixed(x))));
+    table.append(tr);
+  });
+  $('table').replaceChildren(table);
+  $('math').textContent='Block '+(Number($('layer').value)+1)+' · Head '+(Number($('head').value)+1)+
+    ' · Q['+(token+1)+'] · K['+(key+1)+'] = '+fixed(Model.dot(m.q[token],m.k[key]))+
+    ' → scaled score '+fixed(m.raw[token][key])+' → masked score '+fixed(m.scores[token][key])+
+    ' → weight '+pct(m.weights[token][key])+'. Input is the selected block’s input. Logits and probabilities always use block 2.';
+}
+function attention(m){
+  const map=el('div'), n=data.tokens.length;
+  map.className='map'+(n>8?' dense':'');
+  map.style.gridTemplateColumns='minmax(42px,1.6fr) repeat('+n+',minmax(0,1fr))';
+  map.append(el('span','Q ↓ K →'));
+  data.tokens.forEach((t,i)=>{
+    const title=el('span',n>8?i+1:t);
+    title.title=label(i);
+    map.append(title);
+  });
+  const detail=el('div');
+  detail.className='readout';
+  detail.setAttribute('aria-live','polite');
+  function inspect(i,j){
+    token=i;key=j;
+    const hidden=!Number.isFinite(m.scores[i][j]);
+    detail.textContent=label(i)+' → '+label(j)+' · '+(hidden?'Masked future token · 0%':
+      fixed(Model.dot(m.q[i],m.k[j]))+' / √4 = '+fixed(m.raw[i][j])+' → '+pct(m.weights[i][j]));
+    map.querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-pressed',String(k===i*n+j)));
+    map.querySelectorAll('.row-label').forEach((l,k)=>l.classList.toggle('selected',k===i));
+    markTokens();
+    matrixView(m);
+    paintScene(m);
+  }
+  m.weights.forEach((row,i)=>{
+    const caption=el('span',label(i));
+    caption.className='row-label'; caption.title=label(i); map.append(caption);
+    row.forEach((x,j)=>{
+      const masked=!Number.isFinite(m.scores[i][j]);
+      const b=el('button',masked?'·':Math.round(100*x));
+      b.title=label(i)+' → '+label(j)+' · '+(masked?'Masked':pct(x));
+      b.setAttribute('aria-label',b.title);
+      b.style.setProperty('--p',Math.sqrt(x)*100+'%');
+      b.style.setProperty('--ink',x>.21?'#041e29':'var(--text)');
+      if(masked)b.className='masked';
+      b.onclick=()=>inspect(i,j);
+      map.append(b);
+    });
+  });
+  $('visual').append(map,el('small','Weights in % · Each row sums to 100% before rounding · Dots are masked.'),detail);
+  inspect(token,key);
+}
+function vector(m){
+  const rows=[m.ids,m.embeddings,m.positions,m.weights,m.hidden,m.output,m.probabilities][stage];
+  const values=rows[token], max=Math.max(...values.map(Math.abs),.001);
+  const list=el('div');list.className='vector';
+  $('visual').append(el('small',label(token)+' · '+(stage===6?'Vocabulary probabilities':stage===0?'Local token ID':'Cyan positive · Violet negative')));
+  values.forEach((x,i)=>{
+    const row=el('div'), track=el('i'), fill=el('b');
+    const title=stage===6?data.vocab[i]:stage===0?'Token ID':'Dim '+(i+1);
+    const tag=el('span',title);tag.title=title;
+    fill.style.width=(100*Math.abs(x)/(stage===6?1:max))+'%';
+    if(x<0)fill.className='neg';
+    track.append(fill);
+    row.append(tag,track,el('span',stage===6?pct(x):stage===0?x:fixed(x)));
+    list.append(row);
+  });
+  $('visual').append(list);
+}
+function markTokens(){
+  [...$('tokens').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===token)));
+}
+function paintScene(m){
+  const layers=[m.ids,m.embeddings,m.positions,m.weights,m.hidden,m.output,m.probabilities];
+  Scene.render(names.map((name,i)=>({name,values:layers[i]})),stage,token);
+}
+function render(){
+  const m=matrices();
+  markTokens();
+  [...$('stages').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(i===stage)));
+  $('title').textContent=names[stage];
+  $('lesson').textContent=notes[stage];
+  $('formula').textContent=formulas[stage];
+  $('visual').replaceChildren();
+  if(stage===3)attention(m);
+  else { vector(m);matrixView(m);paintScene(m); }
+  $('back').disabled=stage===0;
+  $('next').disabled=stage===6;
+}
+function stop(){
+  clearInterval(timer);timer=null;
+  $('play').textContent=stage===6?'↻ Replay':'▶ Run pass';
+}
+function go(i){
+  stage=i;stop();
+  $('matrix').value=['ids','embeddings','positions','weights','hidden','output','probabilities'][stage];
+  render();
+}
+function ask(){
+  const n=data.tokens.length;
+  const target=n-1-Math.floor(round/2)%Math.max(1,n-1);
+  const weights=head().weights[target];
+  const output=round%2===1;
+  const row=output?data.probabilities[target]:weights;
+  const items=output?data.vocab:data.tokens.map((_,i)=>label(i));
+  question={row,items,target,output,answer:best(row)};
+  $('question').textContent=output?'Which vocabulary item has the highest output probability at '+label(target)+'?':
+    'Which key gets the most attention from '+label(target)+' in this head?';
+  buttons($('answers'),items,answer);
+  $('feedback').textContent=solved?'Round complete. Choose Next question to continue.':'';
+  if(n===1)$('feedback').textContent='Enter two or more tokens to unlock the quiz.';
+  [...$('answers').children].forEach(b=>b.disabled=solved||n===1);
+  $('score').textContent=score+' pts';
+}
+function answer(i){
+  if(solved||data.tokens.length<2)return;
+  const {row,items,answer:winner}=question;
+  if(row[i]!==row[winner]){
+    $('feedback').textContent=items[i]+' has '+pct(row[i])+'. Look for a larger value.';
+    return;
+  }
+  solved=true;score+=10;
+  $('feedback').textContent='Correct · '+items[i]+' has '+pct(row[i])+'. +10 points';
+  $('score').textContent=score+' pts';
+  [...$('answers').children].forEach(b=>b.disabled=true);
+}
+function apply(){
+  try{compute($('prompt').value);}
+  catch(e){$('error').textContent=e.message;return;}
+  $('error').textContent='';
+  token=data.tokens.length-1;
+  key=best(head().weights[token]);
+  buttons($('tokens'),data.tokens,(i)=>{stop();selectToken(i);},token);
+  [...$('tokens').children].forEach((b,i)=>b.setAttribute('aria-label',label(i)));
+  $('count').textContent=data.tokens.length+' tokens · '+data.vocab.length+' unique';
+  round=0;solved=false;score=0;
+  go(3);ask();
+}
+$('entry').onsubmit=e=>{e.preventDefault();apply();};
+$('example').onchange=()=>{if($('example').value){$('prompt').value=$('example').value;apply();}};
+$('new').onclick=()=>{
+  round++;solved=false;ask();
+  token=question.target;key=best(head().weights[token]);
+  go(question.output?6:3);
+};
+$('reset').onclick=()=>{
+  $('prompt').value=initial;$('example').value='';
+  $('layer').value=$('head').value=0;
+  $('mask').checked=true;$('temp').value=1;Scene.reset();apply();
+};
+$('play').onclick=()=>{
+  if(timer){stop();$('play').textContent='▶ Continue';return;}
+  if($('play').textContent!=='▶ Continue'){go(0);}
+  $('play').textContent='Ⅱ Pause';
+  timer=setInterval(()=>{
+    stage++;
+    $('matrix').value=['ids','embeddings','positions','weights','hidden','output','probabilities'][stage];
+    render();if(stage===6)stop();
+  },1400);
+};
+$('back').onclick=()=>go(Math.max(0,stage-1));
+$('next').onclick=()=>go(Math.min(6,stage+1));
+for(const id of ['head','layer','mask','temp'])$(id).oninput=()=>{
+  stop();compute(data.tokens.join(' '));render();ask();
+};
+$('mode').onclick=()=>{
+  $('advanced').hidden=!$('advanced').hidden;
+  $('mode').setAttribute('aria-pressed',String(!$('advanced').hidden));
+  matrixView(matrices());
+};
+$('theme').onclick=()=>document.documentElement.classList.toggle('light');
+$('guide').onclick=()=>$('book').showModal();
+$('matrix').onchange=()=>matrixView(matrices());
+choices.forEach(name=>$('matrix').add(new Option(name,name)));
+buttons($('stages'),names,go);
+names.forEach((name,i)=>$('glossary').append(el('strong',name),el('p',notes[i])));
+apply();
